@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Stock Research</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      min-height: 100%;
+      height: 100%;
+      overflow-x: hidden;
+      overflow-y: auto;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #f8fafc;
+      padding: 0;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      width: 100%;
+    }
+
+    /* Header with gradient */
+    .header {
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+      padding: 24px 20px;
+      text-align: center;
+      box-shadow: 0 4px 20px rgba(99, 102, 241, 0.3);
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .header::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+      animation: pulse 4s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 0.5; }
+      50% { transform: scale(1.1); opacity: 0.8; }
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 700;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .icon {
+      font-size: 32px;
+      animation: float 3s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .subtitle {
+      font-size: 13px;
+      opacity: 0.9;
+      margin-top: 6px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Input section */
+    .input-section {
+      padding: 24px 20px;
+      background: rgba(30, 41, 59, 0.5);
+      backdrop-filter: blur(10px);
+      flex-shrink: 0;
+    }
+
+    .picker-section {
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .picker-label {
+      font-size: 13px;
+      color: #c7d2fe;
+      font-weight: 600;
+    }
+
+    .rs-picker {
+      position: relative;
+      font-family: inherit;
+    }
+
+    .rs-picker-toggle {
+      width: 100%;
+      text-align: left;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 12px;
+      padding: 12px 16px;
+      color: #f8fafc;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      cursor: pointer;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .rs-picker-toggle:hover,
+    .rs-picker-toggle:focus {
+      border-color: #818cf8;
+      box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.25);
+      outline: none;
+    }
+
+    .rs-picker-placeholder {
+      color: #94a3b8;
+      font-weight: 500;
+    }
+
+    .rs-picker-value {
+      font-weight: 600;
+      color: #f8fafc;
+    }
+
+    .rs-picker-caret {
+      font-size: 12px;
+      color: #cbd5f5;
+      transition: transform 0.2s ease;
+    }
+
+    .rs-picker.open .rs-picker-caret {
+      transform: rotate(180deg);
+    }
+
+    .rs-picker-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      width: 100%;
+      max-height: 320px;
+      background: rgba(15, 23, 42, 0.98);
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      border-radius: 14px;
+      box-shadow: 0 20px 60px rgba(15, 23, 42, 0.6);
+      padding: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 20;
+    }
+
+    .rs-picker.open .rs-picker-menu {
+      display: flex;
+    }
+
+    .rs-picker-search input {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(15, 23, 42, 0.7);
+      color: #f8fafc;
+      padding: 10px 14px;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .rs-picker-search input:focus {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
+    }
+
+    .rs-picker-option-list {
+      max-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .rs-picker-option {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: rgba(30, 41, 59, 0.6);
+      color: #e2e8f0;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .rs-picker-option:hover,
+    .rs-picker-option.active {
+      border-color: rgba(99, 102, 241, 0.6);
+      background: rgba(99, 102, 241, 0.15);
+      color: #f8fafc;
+    }
+
+    .rs-picker-option-symbol {
+      font-weight: 600;
+    }
+
+    .rs-picker-option-name {
+      color: #a5b4fc;
+      font-size: 12px;
+    }
+
+    .rs-picker-empty {
+      text-align: center;
+      color: #94a3b8;
+      font-size: 13px;
+      padding: 20px 0;
+    }
+
+    .input-wrapper {
+      position: relative;
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    #stock-input {
+      flex: 1;
+      padding: 14px 18px 14px 48px;
+      border-radius: 12px;
+      border: 2px solid rgba(99, 102, 241, 0.3);
+      background: rgba(15, 23, 42, 0.8);
+      color: #f8fafc;
+      font-size: 15px;
+      transition: all 0.3s ease;
+      outline: none;
+      text-transform: uppercase;
+    }
+
+    #stock-input:focus {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+      background: rgba(15, 23, 42, 1);
+    }
+
+    #stock-input::placeholder {
+      color: #94a3b8;
+      text-transform: none;
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 20px;
+      color: #6366f1;
+    }
+
+    #analyze-btn {
+      padding: 14px 28px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+      color: white;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+      position: relative;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    #analyze-btn::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.2);
+      transform: translate(-50%, -50%);
+      transition: width 0.6s, height 0.6s;
+    }
+
+    #analyze-btn:hover::before {
+      width: 300px;
+      height: 300px;
+    }
+
+    #analyze-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4);
+    }
+
+    #analyze-btn:active {
+      transform: translateY(0);
+    }
+
+    #analyze-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    #analyze-btn.loading {
+      pointer-events: none;
+    }
+
+    #analyze-btn.loading .btn-text {
+      opacity: 0;
+    }
+
+    #analyze-btn.loading::after {
+      content: '';
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      top: 50%;
+      left: 50%;
+      margin-left: -9px;
+      margin-top: -9px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Quick actions */
+    .quick-actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+      gap: 10px;
+    }
+
+    .quick-btn {
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      background: rgba(99, 102, 241, 0.1);
+      color: #a5b4fc;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: center;
+    }
+
+    .quick-btn:hover {
+      background: rgba(99, 102, 241, 0.2);
+      border-color: rgba(99, 102, 241, 0.5);
+      transform: translateY(-2px);
+    }
+
+    .quick-btn.active {
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+      color: white;
+      border-color: rgba(99, 102, 241, 0.8);
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
+      transform: translateY(-1px);
+    }
+
+    /* Status section */
+    .status-section {
+      padding: 16px 20px;
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.5);
+      flex-shrink: 0;
+    }
+
+    #status {
+      font-size: 14px;
+      color: #cbd5e1;
+      flex: 1;
+    }
+
+    .status-icon {
+      font-size: 18px;
+    }
+
+    .status-error {
+      color: #ef4444;
+    }
+
+    .status-success {
+      color: #10b981;
+    }
+
+    .status-loading {
+      color: #6366f1;
+      animation: pulse-color 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse-color {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* Results section */
+    .results-section {
+      flex: 1;
+      overflow-y: visible;
+      padding: 20px;
+      background: rgba(15, 23, 42, 0.3);
+    }
+
+    .results-section::-webkit-scrollbar {
+      width: 10px;
+    }
+
+    .results-section::-webkit-scrollbar-track {
+      background: rgba(30, 41, 59, 0.3);
+      border-radius: 5px;
+    }
+
+    .results-section::-webkit-scrollbar-thumb {
+      background: rgba(99, 102, 241, 0.5);
+      border-radius: 5px;
+    }
+
+    .results-section::-webkit-scrollbar-thumb:hover {
+      background: rgba(99, 102, 241, 0.7);
+    }
+
+    #result-container {
+      background: rgba(30, 41, 59, 0.6);
+      border-radius: 12px;
+      padding: 20px;
+      border: 1px solid rgba(99, 102, 241, 0.2);
+      min-height: 300px;
+    }
+
+    #raw-markdown {
+      white-space: pre-wrap;
+      font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Courier New', monospace;
+      font-size: 13px;
+      line-height: 1.7;
+      color: #e2e8f0;
+      margin: 0;
+    }
+
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 400px;
+      color: #64748b;
+      text-align: center;
+    }
+
+    .empty-icon {
+      font-size: 64px;
+      margin-bottom: 20px;
+      opacity: 0.5;
+      animation: float 3s ease-in-out infinite;
+    }
+
+    .empty-text {
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    /* Animations */
+    .fade-in {
+      animation: fadeIn 0.4s ease-in;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Info banner */
+    .info-banner {
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: #93c5fd;
+    }
+
+    .info-icon {
+      font-size: 16px;
+    }
+
+    /* AI Toggle Switch */
+    .ai-toggle-section {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: rgba(15, 23, 42, 0.6);
+      border-radius: 10px;
+      margin-bottom: 16px;
+      border: 1px solid rgba(99, 102, 241, 0.2);
+    }
+
+    .ai-toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      color: #cbd5e1;
+      font-weight: 500;
+      flex: 1;
+    }
+
+    .ai-toggle-label .icon {
+      font-size: 18px;
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 52px;
+      height: 28px;
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 14px;
+      cursor: pointer;
+      transition: background 0.3s ease;
+      border: 2px solid transparent;
+    }
+
+    .toggle-switch.active {
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+    }
+
+    .toggle-switch::after {
+      content: '';
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: white;
+      top: 1px;
+      left: 1px;
+      transition: transform 0.3s ease;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    .toggle-switch.active::after {
+      transform: translateX(24px);
+    }
+
+    .toggle-status {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+
+    .toggle-switch.active + .toggle-status {
+      color: #a5b4fc;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>
+        <span class="icon">📊</span>
+        AI Stock Research
+      </h1>
+      <div class="subtitle">Powered by Yahoo Finance & Groq AI</div>
+    </div>
+
+    <div class="input-section">
+      <div class="picker-section">
+        <label class="picker-label" for="stock-picker-toggle">Browse stocks with RSuite SelectPicker</label>
+        <div class="rs-picker" id="stock-picker" data-open="false">
+          <button type="button" class="rs-picker-toggle" id="stock-picker-toggle" aria-haspopup="listbox" aria-expanded="false">
+            <span class="rs-picker-placeholder" id="stock-picker-value">Select a stock from the catalogue</span>
+            <span class="rs-picker-caret">▾</span>
+          </button>
+          <div class="rs-picker-menu" id="stock-picker-menu" role="listbox">
+            <div class="rs-picker-search">
+              <input type="text" id="stock-picker-search" placeholder="Search by name or symbol..." aria-label="Search stocks" autocomplete="off" />
+            </div>
+            <div class="rs-picker-option-list" id="stock-picker-options"></div>
+            <div class="rs-picker-empty" id="stock-picker-empty" style="display: none;">No matches found</div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="ai-toggle-section">
+        <div class="ai-toggle-label">
+          <span class="icon">🤖</span>
+          <div>
+            <div>AI Analysis Mode</div>
+            <div class="toggle-status" id="toggle-status">Mathematical Model (OFF)</div>
+          </div>
+        </div>
+        <div class="toggle-switch" id="ai-toggle-switch" role="switch" aria-checked="false" tabindex="0"></div>
+      </div>
+      
+      <div class="d-flex flex-column gap-2">
+        <div class="input-wrapper">
+          <span class="input-icon">🔍</span>
+          <input
+          id="stock-input"
+          type="text"
+          placeholder="Enter stock symbol (e.g., TCS, AAPL)"
+          autocomplete="off"
+          />
+        </div>
+        <button id="analyze-btn">
+          <span class="btn-text">Analyze</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="status-section">
+      <span id="status-icon" class="status-icon"></span>
+      <div id="status"></div>
+    </div>
+
+    <div class="results-section">
+      <div id="result-container">
+        <div class="empty-state">
+          <div class="empty-icon">💼</div>
+          <div class="empty-text">
+            <strong>Welcome to AI Stock Research!</strong><br>
+            Enter any stock symbol to get instant AI-powered technical analysis<br>
+            <small style="opacity: 0.7; margin-top: 8px; display: block;">
+              Supports both Indian (NSE/BSE) and US stocks
+            </small>
+          </div>
+        </div>
+        <pre id="raw-markdown"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
